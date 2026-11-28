@@ -3,18 +3,39 @@ import { type CollectionEntry, getCollection, render } from 'astro:content';
 import BlogPost from '../../layouts/BlogPost.astro';
 
 export async function getStaticPaths() {
-const posts = await getCollection('blog');
-return posts.map((post) => ({
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+(a, b) => new Date(b.data.pubDate).valueOf() - new Date(a.data.pubDate).valueOf()
+);
+
+return posts.map((post, index) => ({
 params: { slug: post.id },
-props: post,
+props: {
+post,
+prevPost: index + 1 < posts.length ? posts[index + 1] : null,
+nextPost: index > 0 ? posts[index - 1] : null,
+},
 }));
 }
-type Props = CollectionEntry<'blog'>;
 
-const post = Astro.props;
+interface Props {
+post: CollectionEntry<'blog'>;
+prevPost: CollectionEntry<'blog'> | null;
+nextPost: CollectionEntry<'blog'> | null;
+}
+
+const { post, prevPost, nextPost } = Astro.props;
 const { Content } = await render(post);
+
+const words = post.body ? post.body.trim().split(/\s+/).length : 0;
+const readingTime = Math.max(1, Math.ceil(words / 200));
 ---
 
-<BlogPost {...post.data} ogImage={`/og/${post.id}.png`}>
+<BlogPost
+{...post.data}
+ogImage={`/og/${post.id}.png`}
+readingTime={readingTime}
+prevPost={prevPost ? { id: prevPost.id, title: prevPost.data.title } : null}
+nextPost={nextPost ? { id: nextPost.id, title: nextPost.data.title } : null}
+>
 <Content />
 </BlogPost>
