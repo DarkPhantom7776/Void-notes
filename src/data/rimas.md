@@ -70,3 +70,21 @@ Pero chinos estan mis ojos, no tengo energia
 Pero escucho mi nombre y recargo bateria
 Por eso mi lugar favorito es mi mente
 Asi no tengo que soportar a la gente
+
+---
+
+[2026-11-28]
+Me levante cansado, sin ganas de hacer nada.
+Trato de seguir caminando, pero la vida anda pesada.
+Si hoy perdiera todo el dinero en mi mesada,
+Me acostaria y me dormiria contando ovejas en manada.
+
+Tengo 20 demonios y yo soy uno de ellos,
+No soy el mas astuto mucho menos el mas bello
+Pero me conformo con tener algo de pelo en mi cabeza
+y divertirme para poder olvidar mi tristeza.
+
+Ni tristeza, asi no es como la etiqueto.
+Es pereza, una auto-falta de respeto.
+Son kilos y no blancos y tampoco en polvo.
+Es que cansa tener que vivir entre tanto morbo.
