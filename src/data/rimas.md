@@ -57,3 +57,16 @@ Solo pq no me dejo y me dejo llevar
 Trato de buscar espacio en mi cabeza para poder respirar
 Ni pensar solo quiero disfrutar
 escribir correr comer hasta jartar.
+
+---
+
+[2026-11-28]
+Me ilusionan, me plantan, me tratan de hacer trigo
+Y mientras los otros se derriten, yo solo me paro y sigo
+De merienda me como dos barras de higo
+y ellos lloran cuando no pueden comer chinos.
+
+Pero chinos estan mis ojos, no tengo energia
+Pero escucho mi nombre y recargo bateria
+Por eso mi lugar favorito es mi mente
+Asi no tengo que soportar a la gente
