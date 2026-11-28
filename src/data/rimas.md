@@ -41,3 +41,19 @@ Te pasas con la Biblia como yo con la libreta
 Y cuando haces mal un Salmos te espetan
 Pero viene un necesitado y eres sendo maceta
 Un momento, ya no tienes ni una peseta.
+
+---
+
+[2026-11-28]
+Siempre he jugado al Monopolio
+Y ahora siempre trato de estar en el podio
+Para mi la vida es un juego
+No deberia haber odio
+Pero no todos ven como yo veo
+Y tratan de estar en guerra hasta con los dedos
+	y despues yo soy el pendejo...
+
+Solo pq no me dejo y me dejo llevar
+Trato de buscar espacio en mi cabeza para poder respirar
+Ni pensar solo quiero disfrutar
+escribir correr comer hasta jartar.
