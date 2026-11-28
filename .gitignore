@@ -22,3 +22,10 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# all env variants except example
+.env.*
+!.env.example
+
+# vercel build output
+.vercel/

@@ -2,6 +2,7 @@
 
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
+import vercel from '@astrojs/vercel';
 import { defineConfig, fontProviders } from 'astro/config';
 
 import tailwindcss from '@tailwindcss/vite';
@@ -9,6 +10,8 @@ import tailwindcss from '@tailwindcss/vite';
 // https://astro.build/config
 export default defineConfig({
   site: 'https://void-notes-7776.vercel.app',
+  output: 'static',
+  adapter: vercel(),
   integrations: [mdx(), sitemap()],
 
   fonts: [
@@ -34,7 +37,7 @@ export default defineConfig({
               ],
           },
       },
-	],
+        ],
 
   vite: {
     plugins: [tailwindcss()],
