@@ -1,4 +1,4 @@
-﻿---
+---
 import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import BaseHead from '../../components/BaseHead.astro';
@@ -248,7 +248,7 @@ font-size: 1.563em;
 id="blog-search"
 class="control-input"
 type="search"
-placeholder="Título, descripción o contenido..."
+placeholder="Título, descripción o contenido... ( / )"
 autocomplete="off"
 />
 </div>
@@ -613,6 +613,7 @@ loadSearchIndex()
 }
 
 restoreFromUrl();
+if (new URLSearchParams(window.location.search).get('focus') === '1') { searchInput.focus(); history.replaceState(null, '', window.location.pathname); }
 render(false);
 if (searchInput.value.trim()) {
 loadSearchIndex()
