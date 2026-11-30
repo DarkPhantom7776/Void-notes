@@ -1,7 +1,50 @@
-﻿import type { APIRoute } from 'astro';
-import { getCollection } from 'astro:content';
-import satori from 'satori';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import type { APIRoute } from 'astro';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import satori, { type Font } from 'satori';
 import { Resvg } from '@resvg/resvg-js';
+
+const FONT_NAME = 'OGFont';
+const JETBRAINS_URL =
+  'https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono@latest/latin-700-normal.ttf';
+
+let cachedFontsPromise: Promise<Font[]> | null = null;
+
+async function loadFonts(): Promise<Font[]> {
+  // 1. Intenta cargar JetBrains Mono remoto con timeout corto (2.5s)
+  try {
+    const res = await fetch(JETBRAINS_URL, { signal: AbortSignal.timeout(2500) });
+    if (res.ok) {
+      const boldData = await res.arrayBuffer();
+      return [
+        { name: FONT_NAME, data: boldData, weight: 400, style: 'normal' },
+        { name: FONT_NAME, data: boldData, weight: 700, style: 'normal' },
+      ];
+    }
+  } catch {
+    // Fallback silencioso a fuentes locales si hay timeout o modo offline
+  }
+
+  // 2. Fallback 100% local usando las fuentes del repo
+  const fontsDir = path.join(process.cwd(), 'src', 'assets', 'fonts');
+  const [regular, bold] = await Promise.all([
+    fs.readFile(path.join(fontsDir, 'atkinson-regular.woff')),
+    fs.readFile(path.join(fontsDir, 'atkinson-bold.woff')),
+  ]);
+
+  return [
+    { name: FONT_NAME, data: regular, weight: 400, style: 'normal' },
+    { name: FONT_NAME, data: bold, weight: 700, style: 'normal' },
+  ];
+}
+
+function getFonts(): Promise<Font[]> {
+  if (!cachedFontsPromise) {
+    cachedFontsPromise = loadFonts();
+  }
+  return cachedFontsPromise;
+}
 
 export async function getStaticPaths() {
   const posts = await getCollection('blog', ({ data }) => !data.draft);
@@ -12,12 +55,8 @@ export async function getStaticPaths() {
 }
 
 export const GET: APIRoute = async ({ props }) => {
-  const { post } = props;
-
-  const fontRes = await fetch(
-    'https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono@latest/latin-700-normal.ttf'
-  );
-  const fontData = await fontRes.arrayBuffer();
+  const { post } = props as { post: CollectionEntry<'blog'> };
+  const fonts = await getFonts();
 
   const svg = await satori(
     {
@@ -32,14 +71,21 @@ export const GET: APIRoute = async ({ props }) => {
           backgroundColor: '#09090b',
           border: '2px solid #27272a',
           padding: '64px',
-          fontFamily: 'JetBrains Mono',
+          fontFamily: FONT_NAME,
           color: '#f4f4f5',
         },
         children: [
           {
             type: 'div',
             props: {
-              style: { display: 'flex', alignItems: 'center', gap: '12px', color: '#4ade80', fontSize: 24 },
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                color: '#4ade80',
+                fontSize: 24,
+                fontWeight: 700,
+              },
               children: '~/void-notes $ cat post.md',
             },
           },
@@ -58,7 +104,7 @@ export const GET: APIRoute = async ({ props }) => {
                 {
                   type: 'div',
                   props: {
-                    style: { fontSize: 26, color: '#a1a1aa', lineHeight: 1.4 },
+                    style: { fontSize: 26, fontWeight: 400, color: '#a1a1aa', lineHeight: 1.4 },
                     children: post.data.description || '',
                   },
                 },
@@ -74,6 +120,7 @@ export const GET: APIRoute = async ({ props }) => {
                 borderTop: '1px solid #27272a',
                 paddingTop: '24px',
                 fontSize: 22,
+                fontWeight: 400,
                 color: '#71717a',
               },
               children: [
@@ -93,14 +140,14 @@ export const GET: APIRoute = async ({ props }) => {
     {
       width: 1200,
       height: 630,
-      fonts: [{ name: 'JetBrains Mono', data: fontData, weight: 700, style: 'normal' }],
+      fonts,
     }
   );
 
   const resvg = new Resvg(svg);
   const pngBuffer = resvg.render().asPng();
 
-  return new Response(pngBuffer, {
+  return new Response(new Uint8Array(pngBuffer), {
     headers: { 'Content-Type': 'image/png' },
   });
 };
