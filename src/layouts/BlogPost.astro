@@ -1,10 +1,11 @@
-﻿---
+---
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
 import FormattedDate from '../components/FormattedDate.astro';
 import Header from '../components/Header.astro';
+import ReaderEnhancements from '../components/ReaderEnhancements.astro';
 
 type NavPost = { id: string; title: string } | null;
 
@@ -25,7 +26,14 @@ ogImage,
 readingTime,
 prevPost,
 nextPost,
+	category,
+	tags = [],
 } = Astro.props;
+
+const normalize = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const isRima =
+/rima|poes/.test(normalize(category)) ||
+tags.some((t) => /rima|poes/.test(normalize(t)));
 ---
 
 <html lang="es">
@@ -151,17 +159,38 @@ grid-template-columns: 1fr;
 text-align: left;
 }
 }
+.prose.is-rima .post-body {
+text-align: center;
+line-height: 2;
+font-style: italic;
+letter-spacing: 0.015em;
+max-width: 52ch;
+margin-inline: auto;
+}
+.prose.is-rima .post-body p {
+margin-bottom: 1.5rem;
+}
+.share-actions {
+display: flex;
+flex-wrap: wrap;
+gap: 0.75rem;
+align-items: center;
+}
+.prose.is-rima .share-actions {
+justify-content: center;
+}
 </style>
 </head>
 
 <body>
+		<ReaderEnhancements />
 <Header />
 <main>
 <article>
 <div class="hero-image">
 {heroImage && <Image width={1020} height={510} src={heroImage} alt="" />}
 </div>
-<div class="prose">
+<div class:list={["prose", { "is-rima": isRima }]}>
 <div class="title">
 <div class="date">
 <FormattedDate date={pubDate} />
@@ -175,12 +204,19 @@ Actualizado el <FormattedDate date={updatedDate} />
 <h1>{title}</h1>
 <hr />
 </div>
-<slot />
+<div class="post-body"><slot /></div>
 
 <div class="post-actions">
+<div class="share-actions">
 <button id="copy-link-btn" class="share-btn" type="button">
 [ compartir ]
 </button>
+{isRima && (
+<button id="copy-rima-btn" class="share-btn" type="button">
+[ copiar rima ]
+</button>
+)}
+</div>
 
 {(prevPost || nextPost) && (
 <nav class="post-nav" aria-label="Navegación entre entradas">
@@ -216,6 +252,19 @@ const original = btn.textContent;
 btn.textContent = '[ enlace copiado ✓ ]';
 setTimeout(() => {
 btn.textContent = original;
+}, 2000);
+});
+
+const copyRimaBtn = document.getElementById('copy-rima-btn');
+copyRimaBtn?.addEventListener('click', async () => {
+const body = document.querySelector('.post-body');
+const text = body instanceof HTMLElement ? body.innerText.trim() : '';
+if (!text) return;
+await navigator.clipboard.writeText(`${text}\n\n— Void Notes`);
+const original = copyRimaBtn.textContent;
+copyRimaBtn.textContent = '[ rima copiada ✓ ]';
+setTimeout(() => {
+copyRimaBtn.textContent = original;
 }, 2000);
 });
 </script>

@@ -1,0 +1,45 @@
+﻿---
+interface Props {
+  searchInputId?: string;
+}
+
+const { searchInputId = "search-input" } = Astro.props;
+---
+
+<div 
+  id="reading-progress" 
+  class="fixed top-0 left-0 z-50 h-[2px] w-0 bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)] transition-[width] duration-75 ease-out pointer-events-none"
+  aria-hidden="true"
+></div>
+
+<script define:vars={{ searchInputId }}>
+  const progressBar = document.getElementById("reading-progress");
+
+  const updateProgress = () => {
+    if (!progressBar) return;
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const scrollPercent = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+    progressBar.style.width = `${Math.min(100, Math.max(0, scrollPercent))}%`;
+  };
+
+  window.addEventListener("scroll", updateProgress, { passive: true });
+  updateProgress();
+
+  document.addEventListener("keydown", (e) => {
+    const activeTag = document.activeElement?.tagName.toLowerCase();
+    const isTyping = activeTag === "input" || activeTag === "textarea";
+    const searchInput = document.getElementById(searchInputId);
+
+    if (e.key === "/" && !isTyping && searchInput) {
+      e.preventDefault();
+      searchInput.focus();
+    }
+
+    if (e.key === "Escape" && document.activeElement === searchInput) {
+      searchInput.value = "";
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+      searchInput.blur();
+    }
+  });
+</script>
