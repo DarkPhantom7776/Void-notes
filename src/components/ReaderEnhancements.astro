@@ -1,22 +1,97 @@
 ---
 interface Props {
   searchInputId?: string;
+  showProgress?: boolean;
 }
 
-const { searchInputId = "search-input" } = Astro.props;
+const { searchInputId = 'blog-search', showProgress = true } = Astro.props;
 ---
 
-<div id="reading-progress" class="reading-progress" aria-hidden="true"></div>
+<div id="reader-enhancements" data-search-id={searchInputId}>
+  {showProgress && (
+    <div id="reading-progress" class="reading-progress" aria-hidden="true"></div>
+  )}
 
-<button
-  id="back-to-top"
-  class="back-to-top"
-  type="button"
-  aria-label="Volver arriba"
-  title="Volver arriba"
->
-  [ ↑ ]
-</button>
+  <div id="kbd-chord-toast" class="kbd-chord-toast" role="status" aria-live="polite" hidden>
+    <span class="chord-prefix">g →</span>
+    <span><kbd>h</kbd> inicio</span>
+    <span><kbd>b</kbd> blog</span>
+    <span><kbd>r</kbd> rimas</span>
+    <span><kbd>a</kbd> archivo</span>
+    <span><kbd>s</kbd> sobre</span>
+    <span><kbd>t</kbd> arriba</span>
+  </div>
+
+  <div class="floating-controls">
+    <button
+      id="back-to-top"
+      class="float-btn back-to-top"
+      type="button"
+      aria-label="Volver arriba"
+      title="Volver arriba (g t)"
+    >
+      [ ↑ ]
+    </button>
+    <button
+      id="shortcuts-trigger"
+      class="float-btn shortcuts-trigger"
+      type="button"
+      aria-label="Ver atajos de teclado"
+      title="Atajos de teclado (?)"
+    >
+      [ ? ]
+    </button>
+  </div>
+
+  <dialog id="shortcuts-dialog" class="shortcuts-dialog" aria-labelledby="shortcuts-title">
+    <div class="shortcuts-panel">
+      <div class="shortcuts-header">
+        <h2 id="shortcuts-title">// atajos_de_teclado</h2>
+        <button id="shortcuts-close" class="close-btn" type="button" aria-label="Cerrar">
+          [ esc ]
+        </button>
+      </div>
+
+      <div class="shortcuts-section">
+        <h3>búsqueda y ayuda</h3>
+        <div class="shortcut-row">
+          <span>Buscar en el blog</span>
+          <span class="keys"><kbd>/</kbd> o <kbd>Ctrl</kbd>+<kbd>K</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span>Mostrar / cerrar esta ayuda</span>
+          <span class="keys"><kbd>?</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span>Cerrar modal o limpiar búsqueda</span>
+          <span class="keys"><kbd>Esc</kbd></span>
+        </div>
+      </div>
+
+      <div class="shortcuts-section">
+        <h3>ir a (presiona <kbd>g</kbd> y luego...)</h3>
+        <div class="shortcut-row"><span>Inicio</span><span class="keys"><kbd>g</kbd> <kbd>h</kbd></span></div>
+        <div class="shortcut-row"><span>Blog</span><span class="keys"><kbd>g</kbd> <kbd>b</kbd></span></div>
+        <div class="shortcut-row"><span>Rimas</span><span class="keys"><kbd>g</kbd> <kbd>r</kbd></span></div>
+        <div class="shortcut-row"><span>Archivo cronológico</span><span class="keys"><kbd>g</kbd> <kbd>a</kbd></span></div>
+        <div class="shortcut-row"><span>Sobre void-notes</span><span class="keys"><kbd>g</kbd> <kbd>s</kbd></span></div>
+        <div class="shortcut-row"><span>Subir al inicio</span><span class="keys"><kbd>g</kbd> <kbd>t</kbd></span></div>
+      </div>
+
+      <div class="shortcuts-section">
+        <h3>en /blog</h3>
+        <div class="shortcut-row">
+          <span>Mover entre publicaciones</span>
+          <span class="keys"><kbd>j</kbd> / <kbd>k</kbd> o <kbd>↓</kbd> / <kbd>↑</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span>Abrir publicación seleccionada</span>
+          <span class="keys"><kbd>Enter</kbd></span>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</div>
 
 <style>
   .reading-progress {
@@ -32,24 +107,41 @@ const { searchInputId = "search-input" } = Astro.props;
     transition: width 75ms ease-out;
   }
 
-  .back-to-top {
+  .floating-controls {
     position: fixed;
     right: 1.25rem;
     bottom: 1.25rem;
     z-index: 45;
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .float-btn {
     padding: 0.4rem 0.65rem;
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 4px;
     background: rgba(9, 9, 11, 0.85);
     backdrop-filter: blur(6px);
-    color: rgba(244, 244, 245, 0.8);
+    color: rgba(244, 244, 245, 0.75);
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.82rem;
     cursor: pointer;
+    transition: opacity 0.2s ease, transform 0.2s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .float-btn:hover,
+  .float-btn:focus-visible {
+    color: var(--accent, #22c55e);
+    border-color: var(--accent, #22c55e);
+    opacity: 1;
+    outline: none;
+  }
+
+  .back-to-top {
     opacity: 0;
     transform: translateY(8px);
     pointer-events: none;
-    transition: opacity 0.2s ease, transform 0.2s ease, border-color 0.15s ease, color 0.15s ease;
   }
 
   .back-to-top.is-visible {
@@ -58,19 +150,159 @@ const { searchInputId = "search-input" } = Astro.props;
     pointer-events: auto;
   }
 
-  .back-to-top:hover,
-  .back-to-top:focus-visible {
+  .shortcuts-trigger {
+    display: none;
+    opacity: 0.55;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .shortcuts-trigger {
+      display: inline-flex;
+    }
+  }
+
+  .kbd-chord-toast {
+    position: fixed;
+    left: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 55;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    align-items: center;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid var(--accent, #22c55e);
+    border-radius: 6px;
+    background: rgba(9, 9, 11, 0.94);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.15);
+    color: #e4e4e7;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+  }
+
+  .kbd-chord-toast[hidden] {
+    display: none;
+  }
+
+  .chord-prefix {
     color: var(--accent, #22c55e);
-    border-color: var(--accent, #22c55e);
+    font-weight: 700;
+  }
+
+  .shortcuts-dialog {
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    background: #09090b;
+    color: #e4e4e7;
+    width: min(500px, calc(100vw - 2rem));
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    margin: auto;
+  }
+
+  .shortcuts-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(4px);
+  }
+
+  .shortcuts-panel {
+    padding: 1.25rem 1.4rem 1.4rem;
+  }
+
+  .shortcuts-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .shortcuts-header h2 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--accent, #22c55e);
+  }
+
+  .close-btn {
+    background: transparent;
+    border: 0;
+    color: #a1a1aa;
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+    padding: 0.15rem 0.35rem;
+  }
+
+  .close-btn:hover,
+  .close-btn:focus-visible {
+    color: var(--accent, #22c55e);
     outline: none;
+  }
+
+  .shortcuts-section + .shortcuts-section {
+    margin-top: 1.15rem;
+    padding-top: 1rem;
+    border-top: 1px dashed rgba(255, 255, 255, 0.1);
+  }
+
+  .shortcuts-section h3 {
+    margin: 0 0 0.6rem;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #71717a;
+  }
+
+  .shortcut-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.3rem 0;
+    font-size: 0.84rem;
+  }
+
+  .keys {
+    white-space: nowrap;
+    color: #a1a1aa;
+  }
+
+  #reader-enhancements kbd {
+    display: inline-block;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #f4f4f5;
+    font-family: inherit;
+    font-size: 0.78rem;
+    line-height: 1.3;
   }
 </style>
 
-<script define:vars={{ searchInputId }}>
+<script>
   (() => {
-    const progressBar = document.getElementById("reading-progress");
-    const backToTop = document.getElementById("back-to-top");
+    const root = document.getElementById('reader-enhancements');
+    const searchInputId = root?.dataset.searchId || 'blog-search';
+    const progressBar = document.getElementById('reading-progress');
+    const backToTop = document.getElementById('back-to-top');
+    const shortcutsTrigger = document.getElementById('shortcuts-trigger');
+    const shortcutsClose = document.getElementById('shortcuts-close');
+    const chordToast = document.getElementById('kbd-chord-toast');
+    const dialog = document.getElementById('shortcuts-dialog');
+
     let ticking = false;
+    let awaitingGo = false;
+    let goTimer: number | undefined;
+
+    const scrollToTop = () => {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    };
 
     const updateScrollUI = () => {
       const scrollTop = window.scrollY;
@@ -81,13 +313,13 @@ const { searchInputId = "search-input" } = Astro.props;
         progressBar.style.width = `${Math.min(100, Math.max(0, percent))}%`;
       }
       if (backToTop) {
-        backToTop.classList.toggle("is-visible", scrollTop > 320);
+        backToTop.classList.toggle('is-visible', scrollTop > 320);
       }
       ticking = false;
     };
 
     window.addEventListener(
-      "scroll",
+      'scroll',
       () => {
         if (!ticking) {
           window.requestAnimationFrame(updateScrollUI);
@@ -98,31 +330,125 @@ const { searchInputId = "search-input" } = Astro.props;
     );
     updateScrollUI();
 
-    backToTop?.addEventListener("click", () => {
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+    backToTop?.addEventListener('click', scrollToTop);
+
+    const openShortcuts = () => {
+      if (dialog instanceof HTMLDialogElement && !dialog.open) {
+        dialog.showModal();
+      }
+    };
+
+    const closeShortcuts = () => {
+      if (dialog instanceof HTMLDialogElement && dialog.open) {
+        dialog.close();
+      }
+    };
+
+    shortcutsTrigger?.addEventListener('click', openShortcuts);
+    shortcutsClose?.addEventListener('click', closeShortcuts);
+    dialog?.addEventListener('click', (e) => {
+      if (e.target === dialog) closeShortcuts();
     });
 
-    document.addEventListener("keydown", (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const resetGoChord = () => {
+      awaitingGo = false;
+      if (goTimer) {
+        window.clearTimeout(goTimer);
+        goTimer = undefined;
+      }
+      if (chordToast) chordToast.hidden = true;
+    };
+
+    const startGoChord = () => {
+      awaitingGo = true;
+      if (chordToast) chordToast.hidden = false;
+      if (goTimer) window.clearTimeout(goTimer);
+      goTimer = window.setTimeout(resetGoChord, 1500);
+    };
+
+    const goToPath = (target: string) => {
+      const normalize = (p: string) => p.replace(/\/+$/, '') || '/';
+      if (normalize(window.location.pathname) !== normalize(target)) {
+        window.location.href = target;
+      }
+    };
+
+    const routes: Record<string, string> = {
+      h: '/',
+      b: '/blog/',
+      r: '/rimas/',
+      a: '/blog/archivo/',
+      s: '/about/',
+    };
+
+    document.addEventListener('keydown', (e) => {
       const active = document.activeElement;
       const activeTag = active?.tagName.toLowerCase();
       const isTyping =
-        activeTag === "input" ||
-        activeTag === "textarea" ||
-        activeTag === "select" ||
-        active?.isContentEditable;
+        activeTag === 'input' ||
+        activeTag === 'textarea' ||
+        activeTag === 'select' ||
+        (active instanceof HTMLElement && active.isContentEditable);
+
       const searchInput = document.getElementById(searchInputId);
 
-      if (e.key === "/" && !isTyping && searchInput) {
-        e.preventDefault();
-        searchInput.focus();
+      if (e.key === 'Escape' && searchInput instanceof HTMLInputElement && active === searchInput) {
+        if (searchInput.value) {
+          searchInput.value = '';
+          searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        searchInput.blur();
+        return;
       }
 
-      if (e.key === "Escape" && active === searchInput) {
-        searchInput.value = "";
-        searchInput.dispatchEvent(new Event("input", { bubbles: true }));
-        searchInput.blur();
+      if (dialog instanceof HTMLDialogElement && dialog.open) {
+        if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          closeShortcuts();
+        }
+        return;
+      }
+
+      if (isTyping) return;
+
+      const isSlash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey;
+      const isCmdK = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k';
+
+      if (isSlash || isCmdK) {
+        e.preventDefault();
+        resetGoChord();
+        if (searchInput instanceof HTMLInputElement) {
+          searchInput.focus();
+          searchInput.select();
+        } else {
+          window.location.href = '/blog/?focus=1';
+        }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (awaitingGo) {
+        const key = e.key.toLowerCase();
+        resetGoChord();
+        if (key === 't') {
+          e.preventDefault();
+          scrollToTop();
+        } else if (routes[key]) {
+          e.preventDefault();
+          goToPath(routes[key]);
+        }
+        return;
+      }
+
+      if (e.key === 'g' && !e.shiftKey) {
+        startGoChord();
+        return;
+      }
+
+      if (e.key === '?') {
+        e.preventDefault();
+        openShortcuts();
       }
     });
   })();

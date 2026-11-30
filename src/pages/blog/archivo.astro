@@ -1,9 +1,7 @@
-﻿---
+---
 import { getCollection } from 'astro:content';
-import BaseHead from '../../components/BaseHead.astro';
-import Footer from '../../components/Footer.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
 import FormattedDate from '../../components/FormattedDate.astro';
-import Header from '../../components/Header.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import { getPostCategory, groupPostsByYearMonth } from '../../utils/blog';
 
@@ -11,13 +9,48 @@ const posts = await getCollection('blog');
 const archive = groupPostsByYearMonth(posts);
 ---
 
-<!doctype html>
-<html lang="es">
-<head>
-<BaseHead
+<BaseLayout
 title={`Archivo | ${SITE_TITLE}`}
 description={`Archivo cronológico de publicaciones en ${SITE_TITLE}. ${SITE_DESCRIPTION}`}
-/>
+>
+<main>
+<div class="archive-header">
+<h1>Archivo</h1>
+<a href="/blog" class="back-link">&larr; Volver al blog</a>
+</div>
+
+{archive.length === 0 ? (
+<p class="empty-archive">Todavía no hay publicaciones en el archivo.</p>
+) : (
+archive.map((yearGroup) => (
+<section class="year-group" aria-labelledby={`year-${yearGroup.year}`}>
+<h2 id={`year-${yearGroup.year}`} class="year-heading">
+{yearGroup.year}
+</h2>
+{yearGroup.months.map((monthGroup) => (
+<div class="month-group">
+<h3 class="month-heading">{monthGroup.monthName}</h3>
+<ul class="archive-list">
+{monthGroup.posts.map((post) => (
+<li class="archive-item">
+<span class="archive-date">
+<FormattedDate date={post.data.pubDate} />
+</span>
+<a href={`/blog/${post.id}/`} class="archive-title">
+{post.data.title}
+</a>
+<span class="archive-category">{getPostCategory(post)}</span>
+</li>
+))}
+</ul>
+</div>
+))}
+</section>
+))
+)}
+</main>
+</BaseLayout>
+
 <style>
 main {
 width: 960px;
@@ -119,45 +152,4 @@ margin-top: 0.2rem;
 }
 }
 </style>
-</head>
-<body>
-<Header />
-<main>
-<div class="archive-header">
-<h1>Archivo</h1>
-<a href="/blog" class="back-link">&larr; Volver al blog</a>
-</div>
 
-{archive.length === 0 ? (
-<p class="empty-archive">Todavía no hay publicaciones en el archivo.</p>
-) : (
-archive.map((yearGroup) => (
-<section class="year-group" aria-labelledby={`year-${yearGroup.year}`}>
-<h2 id={`year-${yearGroup.year}`} class="year-heading">
-{yearGroup.year}
-</h2>
-{yearGroup.months.map((monthGroup) => (
-<div class="month-group">
-<h3 class="month-heading">{monthGroup.monthName}</h3>
-<ul class="archive-list">
-{monthGroup.posts.map((post) => (
-<li class="archive-item">
-<span class="archive-date">
-<FormattedDate date={post.data.pubDate} />
-</span>
-<a href={`/blog/${post.id}/`} class="archive-title">
-{post.data.title}
-</a>
-<span class="archive-category">{getPostCategory(post)}</span>
-</li>
-))}
-</ul>
-</div>
-))}
-</section>
-))
-)}
-</main>
-<Footer />
-</body>
-</html>

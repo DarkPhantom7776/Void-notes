@@ -1,11 +1,8 @@
 ---
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
-import BaseHead from '../components/BaseHead.astro';
-import Footer from '../components/Footer.astro';
+import BaseLayout from './BaseLayout.astro';
 import FormattedDate from '../components/FormattedDate.astro';
-import Header from '../components/Header.astro';
-import ReaderEnhancements from '../components/ReaderEnhancements.astro';
 
 type NavPost = { id: string; title: string } | null;
 
@@ -36,9 +33,91 @@ const isRima =
 tags.some((t) => /rima|poes/.test(normalize(t)));
 ---
 
-<html lang="es">
-<head>
-<BaseHead title={title} description={description} image={ogImage} />
+<BaseLayout title={title} description={description} image={ogImage} >
+<main>
+<article>
+<div class="hero-image">
+{heroImage && <Image width={1020} height={510} src={heroImage} alt="" />}
+</div>
+<div class:list={["prose", { "is-rima": isRima }]}>
+<div class="title">
+<div class="date">
+<FormattedDate date={pubDate} />
+{readingTime && <span> · ~{readingTime} min de lectura</span>}
+{updatedDate && (
+<div class="last-updated-on">
+Actualizado el <FormattedDate date={updatedDate} />
+</div>
+)}
+</div>
+<h1>{title}</h1>
+<hr />
+</div>
+<div class="post-body"><slot /></div>
+
+<div class="post-actions">
+<div class="share-actions">
+<button id="copy-link-btn" class="share-btn" type="button">
+[ compartir ]
+</button>
+{isRima && (
+<button id="copy-rima-btn" class="share-btn" type="button">
+[ copiar rima ]
+</button>
+)}
+</div>
+
+{(prevPost || nextPost) && (
+<nav class="post-nav" aria-label="Navegación entre entradas">
+<div>
+{prevPost && (
+<a href={`/blog/${prevPost.id}/`}>
+<span class="nav-label">← anterior</span>
+<span>{prevPost.title}</span>
+</a>
+)}
+</div>
+<div>
+{nextPost && (
+<a class="next" href={`/blog/${nextPost.id}/`}>
+<span class="nav-label">siguiente →</span>
+<span>{nextPost.title}</span>
+</a>
+)}
+</div>
+</nav>
+)}
+</div>
+</div>
+</article>
+</main>
+</BaseLayout>
+
+<script>
+const btn = document.getElementById('copy-link-btn');
+btn?.addEventListener('click', async () => {
+await navigator.clipboard.writeText(window.location.href);
+const original = btn.textContent;
+btn.textContent = '[ enlace copiado ✓ ]';
+setTimeout(() => {
+btn.textContent = original;
+}, 2000);
+});
+
+const copyRimaBtn = document.getElementById('copy-rima-btn');
+copyRimaBtn?.addEventListener('click', async () => {
+const body = document.querySelector('.post-body');
+const text = body instanceof HTMLElement ? body.innerText.trim() : '';
+if (!text) return;
+await navigator.clipboard.writeText(`${text}\n\n— Void Notes`);
+const original = copyRimaBtn.textContent;
+copyRimaBtn.textContent = '[ rima copiada ✓ ]';
+setTimeout(() => {
+copyRimaBtn.textContent = original;
+}, 2000);
+});
+</script>
+
 <style>
 main {
 width: 100%;
@@ -180,93 +259,4 @@ align-items: center;
 justify-content: center;
 }
 </style>
-</head>
 
-<body>
-		<ReaderEnhancements />
-<Header />
-<main>
-<article>
-<div class="hero-image">
-{heroImage && <Image width={1020} height={510} src={heroImage} alt="" />}
-</div>
-<div class:list={["prose", { "is-rima": isRima }]}>
-<div class="title">
-<div class="date">
-<FormattedDate date={pubDate} />
-{readingTime && <span> · ~{readingTime} min de lectura</span>}
-{updatedDate && (
-<div class="last-updated-on">
-Actualizado el <FormattedDate date={updatedDate} />
-</div>
-)}
-</div>
-<h1>{title}</h1>
-<hr />
-</div>
-<div class="post-body"><slot /></div>
-
-<div class="post-actions">
-<div class="share-actions">
-<button id="copy-link-btn" class="share-btn" type="button">
-[ compartir ]
-</button>
-{isRima && (
-<button id="copy-rima-btn" class="share-btn" type="button">
-[ copiar rima ]
-</button>
-)}
-</div>
-
-{(prevPost || nextPost) && (
-<nav class="post-nav" aria-label="Navegación entre entradas">
-<div>
-{prevPost && (
-<a href={`/blog/${prevPost.id}/`}>
-<span class="nav-label">← anterior</span>
-<span>{prevPost.title}</span>
-</a>
-)}
-</div>
-<div>
-{nextPost && (
-<a class="next" href={`/blog/${nextPost.id}/`}>
-<span class="nav-label">siguiente →</span>
-<span>{nextPost.title}</span>
-</a>
-)}
-</div>
-</nav>
-)}
-</div>
-</div>
-</article>
-</main>
-<Footer />
-
-<script>
-const btn = document.getElementById('copy-link-btn');
-btn?.addEventListener('click', async () => {
-await navigator.clipboard.writeText(window.location.href);
-const original = btn.textContent;
-btn.textContent = '[ enlace copiado ✓ ]';
-setTimeout(() => {
-btn.textContent = original;
-}, 2000);
-});
-
-const copyRimaBtn = document.getElementById('copy-rima-btn');
-copyRimaBtn?.addEventListener('click', async () => {
-const body = document.querySelector('.post-body');
-const text = body instanceof HTMLElement ? body.innerText.trim() : '';
-if (!text) return;
-await navigator.clipboard.writeText(`${text}\n\n— Void Notes`);
-const original = copyRimaBtn.textContent;
-copyRimaBtn.textContent = '[ rima copiada ✓ ]';
-setTimeout(() => {
-copyRimaBtn.textContent = original;
-}, 2000);
-});
-</script>
-</body>
-</html>

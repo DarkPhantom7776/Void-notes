@@ -1,4 +1,4 @@
-﻿---
+---
 // Import the global.css file here so that it is included on
 // all pages through the use of the <BaseHead /> component.
 import '../styles/global.css';
@@ -54,37 +54,3 @@ href={new URL('rss.xml', Astro.site)}
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={resolvedImageURL} />
-
-<!-- Global Search Shortcut (/ or Ctrl+K) -->
-<script is:inline>
-document.addEventListener('keydown', (e) => {
-const tag = document.activeElement?.tagName;
-const isTyping =
-tag === 'INPUT' ||
-tag === 'TEXTAREA' ||
-tag === 'SELECT' ||
-document.activeElement?.isContentEditable;
-
-const searchInput = document.getElementById('blog-search');
-
-if (e.key === 'Escape' && document.activeElement === searchInput) {
-searchInput.blur();
-return;
-}
-
-if (isTyping) return;
-
-const isSlash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey;
-const isCmdK = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k';
-
-if (isSlash || isCmdK) {
-e.preventDefault();
-if (searchInput) {
-searchInput.focus();
-searchInput.select();
-} else {
-window.location.href = '/blog/?focus=1';
-}
-}
-});
-</script>

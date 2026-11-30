@@ -1,0 +1,41 @@
+---
+import type { ImageMetadata } from 'astro';
+import BaseHead from '../components/BaseHead.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import ReaderEnhancements from '../components/ReaderEnhancements.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  image?: ImageMetadata | string;
+  searchInputId?: string;
+  showProgress?: boolean;
+  showHeader?: boolean;
+  showFooter?: boolean;
+}
+
+const {
+  title,
+  description,
+  image,
+  searchInputId = 'blog-search',
+  showProgress = true,
+  showHeader = true,
+  showFooter = true,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <BaseHead title={title} description={description} image={image} />
+    <slot name="head" />
+  </head>
+  <body>
+    <ReaderEnhancements searchInputId={searchInputId} showProgress={showProgress} />
+    {showHeader && <Header />}
+    <slot />
+    {showFooter && <Footer />}
+  </body>
+</html>

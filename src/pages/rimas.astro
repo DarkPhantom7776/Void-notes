@@ -1,10 +1,7 @@
 ---
 import fs from 'node:fs';
 import path from 'node:path';
-import BaseHead from '../components/BaseHead.astro';
-import Header from '../components/Header.astro';
-import Footer from '../components/Footer.astro';
-import ReaderEnhancements from '../components/ReaderEnhancements.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
 
 const filePath = path.join(process.cwd(), 'src', 'data', 'rimas.md');
 const raw = fs.readFileSync(filePath, 'utf-8');
@@ -25,14 +22,79 @@ const piezas = raw
   });
 ---
 
-<!doctype html>
-<html lang="es">
-  <head>
-    <BaseHead
+<BaseLayout
       title="Rimas — Void Notes"
       description="No todo lo que pienso necesita explicación, ni todo lo que escribo pretende tener sentido."
-    />
-    <style>
+    >
+<main>
+      <p class="rimas-intro">
+        No todo lo que pienso necesita explicación, ni todo lo que escribo pretende tener sentido.
+      </p>
+
+      {piezas.length > 0 && (
+        <div class="rimas-toolbar">
+          <span>{piezas.length} {piezas.length === 1 ? 'pieza' : 'piezas'}</span>
+          {piezas.length > 1 && (
+            <button id="random-rima-btn" class="rima-action" type="button">
+              [ aleatoria ]
+            </button>
+          )}
+        </div>
+      )}
+
+      {piezas.map((item, index) => (
+        <>
+          <article class="rima-block">
+            <div class="rima-meta">
+              <span class="rima-date">{item.fecha ?? `#${String(piezas.length - index).padStart(2, '0')}`}</span>
+              <button class="rima-action copy-rima-btn" type="button">
+                [ copiar ]
+              </button>
+            </div>
+            <div class="rima-text">{item.texto}</div>
+          </article>
+          {index < piezas.length - 1 && <hr class="rima-divider" />}
+        </>
+      ))}
+    </main>
+</BaseLayout>
+
+<script>
+      document.querySelectorAll('.copy-rima-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const textEl = btn.closest('.rima-block')?.querySelector('.rima-text');
+          const text = textEl instanceof HTMLElement ? textEl.innerText.trim() : '';
+          if (!text) return;
+          await navigator.clipboard.writeText(`${text}\n\n— Void Notes`);
+          const original = btn.textContent;
+          btn.textContent = '[ copiado ✓ ]';
+          setTimeout(() => {
+            btn.textContent = original;
+          }, 1800);
+        });
+      });
+
+      const randomBtn = document.getElementById('random-rima-btn');
+      const blocks = Array.from(document.querySelectorAll('.rima-block'));
+      let lastIndex = -1;
+
+      randomBtn?.addEventListener('click', () => {
+        if (blocks.length === 0) return;
+        let idx = Math.floor(Math.random() * blocks.length);
+        if (blocks.length > 1 && idx === lastIndex) {
+          idx = (idx + 1) % blocks.length;
+        }
+        lastIndex = idx;
+
+        blocks.forEach((b) => b.classList.remove('is-highlighted'));
+        const target = blocks[idx];
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.add('is-highlighted');
+        setTimeout(() => target.classList.remove('is-highlighted'), 2000);
+      });
+    </script>
+
+<style>
       main {
         max-width: 62ch;
         margin: 0 auto;
@@ -107,76 +169,3 @@ const piezas = raw
         opacity: 0.65;
       }
     </style>
-  </head>
-  <body>
-    <ReaderEnhancements />
-    <Header />
-    <main>
-      <p class="rimas-intro">
-        No todo lo que pienso necesita explicación, ni todo lo que escribo pretende tener sentido.
-      </p>
-
-      {piezas.length > 0 && (
-        <div class="rimas-toolbar">
-          <span>{piezas.length} {piezas.length === 1 ? 'pieza' : 'piezas'}</span>
-          {piezas.length > 1 && (
-            <button id="random-rima-btn" class="rima-action" type="button">
-              [ aleatoria ]
-            </button>
-          )}
-        </div>
-      )}
-
-      {piezas.map((item, index) => (
-        <>
-          <article class="rima-block">
-            <div class="rima-meta">
-              <span class="rima-date">{item.fecha ?? `#${String(piezas.length - index).padStart(2, '0')}`}</span>
-              <button class="rima-action copy-rima-btn" type="button">
-                [ copiar ]
-              </button>
-            </div>
-            <div class="rima-text">{item.texto}</div>
-          </article>
-          {index < piezas.length - 1 && <hr class="rima-divider" />}
-        </>
-      ))}
-    </main>
-    <Footer />
-
-    <script>
-      document.querySelectorAll('.copy-rima-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const textEl = btn.closest('.rima-block')?.querySelector('.rima-text');
-          const text = textEl instanceof HTMLElement ? textEl.innerText.trim() : '';
-          if (!text) return;
-          await navigator.clipboard.writeText(`${text}\n\n— Void Notes`);
-          const original = btn.textContent;
-          btn.textContent = '[ copiado ✓ ]';
-          setTimeout(() => {
-            btn.textContent = original;
-          }, 1800);
-        });
-      });
-
-      const randomBtn = document.getElementById('random-rima-btn');
-      const blocks = Array.from(document.querySelectorAll('.rima-block'));
-      let lastIndex = -1;
-
-      randomBtn?.addEventListener('click', () => {
-        if (blocks.length === 0) return;
-        let idx = Math.floor(Math.random() * blocks.length);
-        if (blocks.length > 1 && idx === lastIndex) {
-          idx = (idx + 1) % blocks.length;
-        }
-        lastIndex = idx;
-
-        blocks.forEach((b) => b.classList.remove('is-highlighted'));
-        const target = blocks[idx];
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        target.classList.add('is-highlighted');
-        setTimeout(() => target.classList.remove('is-highlighted'), 2000);
-      });
-    </script>
-  </body>
-</html>
