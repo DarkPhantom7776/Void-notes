@@ -5,167 +5,281 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
 const filePath = path.join(process.cwd(), 'src', 'data', 'rimas.md');
 const raw = fs.readFileSync(filePath, 'utf-8');
+
+const usedIds = new Map<string, number>();
+
 const piezas = raw
   .split(/\r?\n---\r?\n/)
   .map((p) => p.trim())
   .filter(Boolean)
-  .reverse()
-  .map((bloque) => {
+  .map((bloque, idx) => {
     const lineas = bloque.split(/\r?\n/);
-    if (/^\[\d{4}-\d{2}-\d{2}\]$/.test(lineas[0].trim())) {
-      return {
-        fecha: lineas[0].trim(),
-        texto: lineas.slice(1).join('\n').trim(),
-      };
-    }
-    return { fecha: null, texto: bloque };
-  });
+    const num = String(idx + 1).padStart(2, '0');
+    const primera = lineas[0].trim();
+    const tieneFecha = /^\[\d{4}-\d{2}-\d{2}\]$/.test(primera);
+    const fecha = tieneFecha ? primera : null;
+    const texto = tieneFecha ? lineas.slice(1).join('\n').trim() : bloque;
+
+    const baseId = fecha ? fecha.slice(1, -1) : `rima-${num}`;
+    const count = (usedIds.get(baseId) ?? 0) + 1;
+    usedIds.set(baseId, count);
+    const id = count === 1 ? baseId : `${baseId}-${count}`;
+
+    return { id, num, fecha, texto };
+  })
+  .reverse();
 ---
 
 <BaseLayout
-      title="Rimas — Void Notes"
-      description="No todo lo que pienso necesita explicación, ni todo lo que escribo pretende tener sentido."
-    >
-<main>
-      <p class="rimas-intro">
-        No todo lo que pienso necesita explicación, ni todo lo que escribo pretende tener sentido.
-      </p>
+  title="Rimas — Void Notes"
+  description="No todo lo que pienso necesita explicación, ni todo lo que escribo pretende tener sentido."
+>
+  <main>
+    <p class="rimas-intro">
+      No todo lo que pienso necesita explicación, ni todo lo que escribo pretende tener sentido.
+    </p>
 
-      {piezas.length > 0 && (
-        <div class="rimas-toolbar">
-          <span>{piezas.length} {piezas.length === 1 ? 'pieza' : 'piezas'}</span>
-          {piezas.length > 1 && (
-            <button id="random-rima-btn" class="rima-action" type="button">
-              [ aleatoria ]
-            </button>
-          )}
-        </div>
-      )}
+    {piezas.length > 0 && (
+      <div class="rimas-toolbar">
+        <span>{piezas.length} {piezas.length === 1 ? 'pieza' : 'piezas'}</span>
+        {piezas.length > 1 && (
+          <button
+            id="random-rima-btn"
+            class="rima-action"
+            type="button"
+            title="Saltar a una pieza aleatoria (tecla R)"
+          >
+            [ aleatoria · r ]
+          </button>
+        )}
+      </div>
+    )}
 
-      {piezas.map((item, index) => (
-        <>
-          <article class="rima-block">
-            <div class="rima-meta">
-              <span class="rima-date">{item.fecha ?? `#${String(piezas.length - index).padStart(2, '0')}`}</span>
+    {piezas.map((item, index) => (
+      <>
+        <article id={item.id} class="rima-block">
+          <div class="rima-meta">
+            <a
+              href={`#${item.id}`}
+              class="rima-anchor"
+              title="Enlace directo a esta pieza"
+            >
+              {item.fecha ?? `#${item.num}`}
+            </a>
+            <div class="rima-actions">
+              <button
+                class="rima-action copy-link-btn"
+                type="button"
+                data-id={item.id}
+                title="Copiar enlace directo"
+              >
+                [ link ]
+              </button>
               <button class="rima-action copy-rima-btn" type="button">
                 [ copiar ]
               </button>
             </div>
-            <div class="rima-text">{item.texto}</div>
-          </article>
-          {index < piezas.length - 1 && <hr class="rima-divider" />}
-        </>
-      ))}
-    </main>
+          </div>
+          <div class="rima-text">{item.texto}</div>
+        </article>
+        {index < piezas.length - 1 && <hr class="rima-divider" />}
+      </>
+    ))}
+  </main>
 </BaseLayout>
 
 <script>
-      document.querySelectorAll('.copy-rima-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const textEl = btn.closest('.rima-block')?.querySelector('.rima-text');
-          const text = textEl instanceof HTMLElement ? textEl.innerText.trim() : '';
-          if (!text) return;
-          await navigator.clipboard.writeText(`${text}\n\n— Void Notes`);
-          const original = btn.textContent;
-          btn.textContent = '[ copiado ✓ ]';
-          setTimeout(() => {
-            btn.textContent = original;
-          }, 1800);
-        });
+  (() => {
+    const blocks = Array.from(document.querySelectorAll<HTMLElement>('.rima-block'));
+    const randomBtn = document.getElementById('random-rima-btn');
+    let lastIndex = -1;
+    let highlightTimer: number | undefined;
+
+    const getScrollBehavior = (): ScrollBehavior =>
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+    const highlightBlock = (target: HTMLElement, scroll = true) => {
+      blocks.forEach((b) => b.classList.remove('is-highlighted'));
+      if (scroll) {
+        target.scrollIntoView({ behavior: getScrollBehavior(), block: 'center' });
+      }
+      target.classList.add('is-highlighted');
+      if (highlightTimer) window.clearTimeout(highlightTimer);
+      highlightTimer = window.setTimeout(() => {
+        target.classList.remove('is-highlighted');
+      }, 2400);
+    };
+
+    const flashButton = (btn: Element, tempText: string) => {
+      const original = btn.getAttribute('data-label') ?? btn.textContent ?? '';
+      if (!btn.hasAttribute('data-label')) btn.setAttribute('data-label', original);
+      btn.textContent = tempText;
+      window.setTimeout(() => {
+        btn.textContent = original;
+      }, 1800);
+    };
+
+    // Copiar texto de la rima
+    document.querySelectorAll('.copy-rima-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const textEl = btn.closest('.rima-block')?.querySelector('.rima-text');
+        const text = textEl instanceof HTMLElement ? textEl.innerText.trim() : '';
+        if (!text || !navigator.clipboard) return;
+        await navigator.clipboard.writeText(`${text}\n\n— Void Notes`);
+        flashButton(btn, '[ copiado ✓ ]');
       });
+    });
 
-      const randomBtn = document.getElementById('random-rima-btn');
-      const blocks = Array.from(document.querySelectorAll('.rima-block'));
-      let lastIndex = -1;
-
-      randomBtn?.addEventListener('click', () => {
-        if (blocks.length === 0) return;
-        let idx = Math.floor(Math.random() * blocks.length);
-        if (blocks.length > 1 && idx === lastIndex) {
-          idx = (idx + 1) % blocks.length;
-        }
-        lastIndex = idx;
-
-        blocks.forEach((b) => b.classList.remove('is-highlighted'));
-        const target = blocks[idx];
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        target.classList.add('is-highlighted');
-        setTimeout(() => target.classList.remove('is-highlighted'), 2000);
+    // Copiar enlace directo (permalink)
+    document.querySelectorAll('.copy-link-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        if (!id || !navigator.clipboard) return;
+        const url = new URL(`#${id}`, window.location.href).toString();
+        await navigator.clipboard.writeText(url);
+        window.history.replaceState(null, '', `#${id}`);
+        const block = document.getElementById(id);
+        if (block) highlightBlock(block, false);
+        flashButton(btn, '[ link ✓ ]');
       });
-    </script>
+    });
+
+    // Saltar a rima aleatoria
+    const jumpToRandomRima = () => {
+      if (blocks.length === 0) return;
+      let idx = Math.floor(Math.random() * blocks.length);
+      if (blocks.length > 1 && idx === lastIndex) {
+        idx = (idx + 1) % blocks.length;
+      }
+      lastIndex = idx;
+      highlightBlock(blocks[idx], true);
+    };
+
+    randomBtn?.addEventListener('click', jumpToRandomRima);
+
+    // Atajo de teclado: "r" para rima aleatoria
+    document.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (document.querySelector('dialog[open]')) return;
+
+      const active = document.activeElement;
+      const tag = active?.tagName.toLowerCase();
+      const isTyping =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        (active instanceof HTMLElement && active.isContentEditable);
+      if (isTyping) return;
+
+      if (e.key.toLowerCase() === 'r' && blocks.length > 1) {
+        e.preventDefault();
+        jumpToRandomRima();
+      }
+    });
+
+    // Resaltar pieza si se abre con #id en la URL
+    const focusHashTarget = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (!id) return;
+      const target = document.getElementById(id);
+      if (target && target.classList.contains('rima-block')) {
+        highlightBlock(target, true);
+      }
+    };
+
+    window.addEventListener('hashchange', focusHashTarget);
+    focusHashTarget();
+  })();
+</script>
 
 <style>
-      main {
-        max-width: 62ch;
-        margin: 0 auto;
-        padding: 3rem 1.5rem 5rem;
-      }
-      .rimas-intro {
-        margin-bottom: 1.5rem;
-        padding-bottom: 1.5rem;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-        font-style: italic;
-        opacity: 0.78;
-        line-height: 1.65;
-      }
-      .rimas-toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 2.5rem;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 0.85rem;
-        opacity: 0.65;
-      }
-      .rima-action {
-        background: transparent;
-        border: 0;
-        color: inherit;
-        font: inherit;
-        cursor: pointer;
-        padding: 0;
-        opacity: 0.65;
-        transition: opacity 0.15s ease, color 0.15s ease;
-      }
-      .rima-action:hover,
-      .rima-action:focus-visible {
-        opacity: 1;
-        color: var(--accent, #22c55e);
-        outline: none;
-      }
-      .rima-block {
-        margin: 2.5rem 0;
-        padding-left: 0;
-        border-left: 2px solid transparent;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        transition: border-color 0.25s ease, padding-left 0.25s ease;
-      }
-      .rima-block.is-highlighted {
-        border-left-color: var(--accent, #22c55e);
-        padding-left: 0.9rem;
-      }
-      .rima-meta {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 1rem;
-        font-size: 0.85rem;
-        margin-bottom: 0.6rem;
-      }
-      .rima-date {
-        opacity: 0.55;
-      }
-      .rima-text {
-        white-space: pre-wrap;
-        line-height: 1.85;
-      }
-      .rima-divider {
-        border: 0;
-        margin: 2.5rem 0;
-        color: var(--accent, #22c55e);
-      }
-      .rima-divider::before {
-        content: "//";
-        opacity: 0.65;
-      }
-    </style>
+  main {
+    max-width: 62ch;
+    margin: 0 auto;
+    padding: 3rem 1.5rem 5rem;
+  }
+  .rimas-intro {
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    font-style: italic;
+    opacity: 0.78;
+    line-height: 1.65;
+  }
+  .rimas-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85rem;
+    opacity: 0.65;
+  }
+  .rima-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+  }
+  .rima-action {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    padding: 0;
+    opacity: 0.65;
+    transition: opacity 0.15s ease, color 0.15s ease;
+  }
+  .rima-action:hover,
+  .rima-action:focus-visible {
+    opacity: 1;
+    color: var(--accent, #22c55e);
+    outline: none;
+  }
+  .rima-block {
+    margin: 2.5rem 0;
+    padding-left: 0;
+    border-left: 2px solid transparent;
+    scroll-margin-top: 20vh;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    transition: border-color 0.25s ease, padding-left 0.25s ease;
+  }
+  .rima-block:target,
+  .rima-block.is-highlighted {
+    border-left-color: var(--accent, #22c55e);
+    padding-left: 0.9rem;
+  }
+  .rima-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.85rem;
+    margin-bottom: 0.6rem;
+  }
+  .rima-anchor {
+    color: inherit;
+    text-decoration: none;
+    opacity: 0.55;
+    transition: opacity 0.15s ease, color 0.15s ease;
+  }
+  .rima-anchor:hover,
+  .rima-anchor:focus-visible {
+    opacity: 1;
+    color: var(--accent, #22c55e);
+    outline: none;
+  }
+  .rima-text {
+    white-space: pre-wrap;
+    line-height: 1.85;
+  }
+  .rima-divider {
+    border: 0;
+    margin: 2.5rem 0;
+    color: var(--accent, #22c55e);
+  }
+  .rima-divider::before {
+    content: "//";
+    opacity: 0.65;
+  }
+</style>
