@@ -1,4 +1,4 @@
-﻿---
+---
 import { type CollectionEntry, getCollection, render } from 'astro:content';
 import BlogPost from '../../layouts/BlogPost.astro';
 
@@ -24,7 +24,7 @@ nextPost: CollectionEntry<'blog'> | null;
 }
 
 const { post, prevPost, nextPost } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
 
 const words = post.body ? post.body.trim().split(/\s+/).length : 0;
 const readingTime = Math.max(1, Math.ceil(words / 200));
@@ -34,6 +34,7 @@ const readingTime = Math.max(1, Math.ceil(words / 200));
 {...post.data}
 ogImage={`/og/${post.id}.png`}
 readingTime={readingTime}
+headings={headings}
 prevPost={prevPost ? { id: prevPost.id, title: prevPost.data.title } : null}
 nextPost={nextPost ? { id: nextPost.id, title: nextPost.data.title } : null}
 >

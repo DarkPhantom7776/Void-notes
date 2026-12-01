@@ -1,4 +1,5 @@
 ---
+import type { MarkdownHeading } from 'astro';
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import BaseLayout from './BaseLayout.astro';
@@ -9,6 +10,7 @@ type NavPost = { id: string; title: string } | null;
 type Props = CollectionEntry<'blog'>['data'] & {
 ogImage?: string;
 readingTime?: number;
+headings?: MarkdownHeading[];
 prevPost?: NavPost;
 nextPost?: NavPost;
 };
@@ -21,25 +23,29 @@ updatedDate,
 heroImage,
 ogImage,
 readingTime,
+headings = [],
 prevPost,
 nextPost,
-	category,
-	tags = [],
+category,
+tags = [],
 } = Astro.props;
 
 const normalize = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const isRima =
 /rima|poes/.test(normalize(category)) ||
 tags.some((t) => /rima|poes/.test(normalize(t)));
+
+const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+const showToc = !isRima && tocHeadings.length >= 2;
 ---
 
-<BaseLayout title={title} description={description} image={ogImage} >
+<BaseLayout title={title} description={description} image={ogImage}>
 <main>
 <article>
 <div class="hero-image">
 {heroImage && <Image width={1020} height={510} src={heroImage} alt="" />}
 </div>
-<div class:list={["prose", { "is-rima": isRima }]}>
+<div class:list={['prose', { 'is-rima': isRima }]}>
 <div class="title">
 <div class="date">
 <FormattedDate date={pubDate} />
@@ -53,6 +59,22 @@ Actualizado el <FormattedDate date={updatedDate} />
 <h1>{title}</h1>
 <hr />
 </div>
+
+{showToc && (
+<details class="toc">
+<summary>// índice ({tocHeadings.length})</summary>
+<nav aria-label="Tabla de contenidos">
+<ol>
+{tocHeadings.map((heading) => (
+<li class:list={{ 'toc-sub': heading.depth === 3 }}>
+<a href={`#${heading.slug}`}>{heading.text}</a>
+</li>
+))}
+</ol>
+</nav>
+</details>
+)}
+
 <div class="post-body"><slot /></div>
 
 <div class="post-actions">
@@ -66,7 +88,6 @@ Actualizado el <FormattedDate date={updatedDate} />
 </button>
 )}
 </div>
-
 {(prevPost || nextPost) && (
 <nav class="post-nav" aria-label="Navegación entre entradas">
 <div>
@@ -154,6 +175,10 @@ overflow-x: auto;
 padding: 1rem;
 border-radius: 8px;
 }
+.prose :global(h2),
+.prose :global(h3) {
+scroll-margin-top: 5rem;
+}
 .title {
 margin-bottom: 1.5em;
 padding: 1em 0;
@@ -172,6 +197,57 @@ font-size: 0.9rem;
 }
 .last-updated-on {
 font-style: italic;
+}
+.toc {
+margin: 0 0 2rem;
+padding: 0.85rem 1rem;
+border: 1px solid rgba(128, 128, 128, 0.25);
+border-radius: 8px;
+font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+font-size: 0.85rem;
+}
+.toc summary {
+cursor: pointer;
+user-select: none;
+opacity: 0.8;
+list-style: none;
+}
+.toc summary::-webkit-details-marker {
+display: none;
+}
+.toc summary::after {
+content: ' [+]';
+opacity: 0.6;
+}
+.toc[open] summary::after {
+content: ' [-]';
+}
+.toc nav {
+margin-top: 0.75rem;
+padding-top: 0.75rem;
+border-top: 1px solid rgba(128, 128, 128, 0.2);
+}
+.toc ol {
+margin: 0;
+padding-left: 1.25rem;
+display: flex;
+flex-direction: column;
+gap: 0.35rem;
+}
+.toc li.toc-sub {
+margin-left: 1rem;
+list-style-type: circle;
+opacity: 0.85;
+}
+.toc a {
+color: inherit;
+text-decoration: none;
+opacity: 0.85;
+transition: opacity 0.15s ease, color 0.15s ease;
+}
+.toc a:hover {
+opacity: 1;
+color: var(--accent, #22c55e);
 }
 .post-actions {
 margin-top: 3rem;
@@ -259,4 +335,3 @@ align-items: center;
 justify-content: center;
 }
 </style>
-
