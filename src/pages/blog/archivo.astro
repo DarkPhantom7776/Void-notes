@@ -5,8 +5,13 @@ import FormattedDate from '../../components/FormattedDate.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import { getPostCategory, groupPostsByYearMonth } from '../../utils/blog';
 
-const posts = await getCollection('blog');
+const posts = await getCollection('blog', ({ data }) => !data.draft);
 const archive = groupPostsByYearMonth(posts);
+const categories = [...new Set(posts.map((post) => getPostCategory(post)))].sort((a, b) =>
+a.localeCompare(b, 'es')
+);
+const totalPosts = posts.length;
+const normalize = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 ---
 
 <BaseLayout
@@ -15,14 +20,51 @@ description={`Archivo cronológico de publicaciones en ${SITE_TITLE}. ${SITE_DES
 >
 <main>
 <div class="archive-header">
+<div class="archive-heading-wrap">
 <h1>Archivo</h1>
+<span id="archive-count" class="archive-count">// {totalPosts} publicaciones</span>
+</div>
 <a href="/blog" class="back-link">&larr; Volver al blog</a>
 </div>
+
+{archive.length > 0 && (
+<section class="archive-controls" aria-label="Filtros del archivo">
+<input
+id="archive-search"
+type="search"
+placeholder="filtrar por título..."
+autocomplete="off"
+aria-label="Filtrar publicaciones por título"
+/>
+
+{categories.length > 1 && (
+<div class="category-filters" role="group" aria-label="Filtrar por categoría">
+<button type="button" class="filter-btn is-active" data-category="all">
+todas
+</button>
+{categories.map((cat) => (
+<button type="button" class="filter-btn" data-category={normalize(cat)}>
+{cat}
+</button>
+))}
+</div>
+)}
+
+{archive.length > 1 && (
+<nav class="year-jump" aria-label="Saltar por año">
+{archive.map((yearGroup) => (
+<a href={`#year-${yearGroup.year}`}>{yearGroup.year}</a>
+))}
+</nav>
+)}
+</section>
+)}
 
 {archive.length === 0 ? (
 <p class="empty-archive">Todavía no hay publicaciones en el archivo.</p>
 ) : (
-archive.map((yearGroup) => (
+<>
+{archive.map((yearGroup) => (
 <section class="year-group" aria-labelledby={`year-${yearGroup.year}`}>
 <h2 id={`year-${yearGroup.year}`} class="year-heading">
 {yearGroup.year}
@@ -31,29 +73,110 @@ archive.map((yearGroup) => (
 <div class="month-group">
 <h3 class="month-heading">{monthGroup.monthName}</h3>
 <ul class="archive-list">
-{monthGroup.posts.map((post) => (
-<li class="archive-item">
+{monthGroup.posts.map((post) => {
+const category = getPostCategory(post);
+return (
+<li
+class="archive-item"
+data-title={normalize(post.data.title)}
+data-category={normalize(category)}
+>
 <span class="archive-date">
 <FormattedDate date={post.data.pubDate} />
 </span>
 <a href={`/blog/${post.id}/`} class="archive-title">
 {post.data.title}
 </a>
-<span class="archive-category">{getPostCategory(post)}</span>
+<span class="archive-category">{category}</span>
 </li>
-))}
+);
+})}
 </ul>
 </div>
 ))}
 </section>
-))
+))}
+<p id="empty-filter" class="empty-archive" hidden>
+Sin resultados para ese filtro.
+</p>
+</>
 )}
 </main>
 </BaseLayout>
 
+<script>
+const searchInput = document.getElementById('archive-search') as HTMLInputElement | null;
+const filterBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.filter-btn'));
+const items = Array.from(document.querySelectorAll<HTMLLIElement>('.archive-item'));
+const monthGroups = Array.from(document.querySelectorAll<HTMLDivElement>('.month-group'));
+const yearGroups = Array.from(document.querySelectorAll<HTMLElement>('.year-group'));
+const countEl = document.getElementById('archive-count');
+const emptyFilterEl = document.getElementById('empty-filter');
+
+const total = items.length;
+let activeCategory = 'all';
+
+const normalize = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+function applyFilters() {
+const query = normalize(searchInput?.value || '');
+let visibleCount = 0;
+
+for (const item of items) {
+const title = item.dataset.title || '';
+const cat = item.dataset.category || '';
+const matchesCategory = activeCategory === 'all' || cat === activeCategory;
+const matchesQuery = !query || title.includes(query);
+const visible = matchesCategory && matchesQuery;
+item.hidden = !visible;
+if (visible) visibleCount++;
+}
+
+for (const month of monthGroups) {
+const hasVisible = month.querySelector('.archive-item:not([hidden])') !== null;
+month.hidden = !hasVisible;
+}
+
+for (const year of yearGroups) {
+const hasVisible = year.querySelector('.month-group:not([hidden])') !== null;
+year.hidden = !hasVisible;
+}
+
+if (countEl) {
+countEl.textContent =
+visibleCount === total
+? `// ${total} publicaciones`
+: `// mostrando ${visibleCount} de ${total}`;
+}
+
+if (emptyFilterEl) {
+emptyFilterEl.hidden = visibleCount > 0;
+}
+}
+
+filterBtns.forEach((btn) => {
+btn.addEventListener('click', () => {
+activeCategory = btn.dataset.category || 'all';
+filterBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+applyFilters();
+});
+});
+
+searchInput?.addEventListener('input', applyFilters);
+searchInput?.addEventListener('keydown', (e) => {
+if (e.key === 'Escape' && searchInput.value) {
+searchInput.value = '';
+applyFilters();
+}
+});
+</script>
+
 <style>
 main {
-width: 960px;
+width: 100%;
+max-width: 960px;
+margin: 0 auto;
+box-sizing: border-box;
 }
 .archive-header {
 display: flex;
@@ -61,14 +184,25 @@ flex-wrap: wrap;
 justify-content: space-between;
 align-items: baseline;
 gap: 0.75rem;
-margin-bottom: 2rem;
+margin-bottom: 1.5rem;
 padding-bottom: 1rem;
 border-bottom: 1px solid rgba(var(--gray), 0.25);
+}
+.archive-heading-wrap {
+display: flex;
+flex-wrap: wrap;
+align-items: baseline;
+gap: 0.75rem;
 }
 .archive-header h1 {
 margin: 0;
 font-size: 2rem;
 color: rgb(var(--black));
+}
+.archive-count {
+font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+font-size: 0.85rem;
+color: rgb(var(--gray));
 }
 .back-link {
 font-size: 0.9rem;
@@ -77,6 +211,62 @@ text-decoration: none;
 transition: 0.2s ease;
 }
 .back-link:hover {
+color: rgb(var(--accent));
+}
+.archive-controls {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 0.75rem 1rem;
+margin-bottom: 2rem;
+font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+#archive-search {
+flex: 1 1 220px;
+padding: 0.5rem 0.75rem;
+background: transparent;
+border: 1px solid rgba(var(--gray), 0.35);
+border-radius: 6px;
+color: rgb(var(--black));
+font-family: inherit;
+font-size: 0.85rem;
+outline: none;
+}
+#archive-search:focus {
+border-color: rgb(var(--accent));
+}
+.category-filters {
+display: flex;
+flex-wrap: wrap;
+gap: 0.45rem;
+}
+.filter-btn {
+background: transparent;
+border: 1px solid rgba(var(--gray), 0.35);
+border-radius: 999px;
+color: rgb(var(--gray));
+font-family: inherit;
+font-size: 0.8rem;
+padding: 0.25rem 0.7rem;
+cursor: pointer;
+transition: 0.15s ease;
+}
+.filter-btn:hover,
+.filter-btn.is-active {
+border-color: rgb(var(--accent));
+color: rgb(var(--accent));
+}
+.year-jump {
+display: flex;
+gap: 0.6rem;
+margin-left: auto;
+font-size: 0.85rem;
+}
+.year-jump a {
+color: rgb(var(--gray));
+text-decoration: none;
+}
+.year-jump a:hover {
 color: rgb(var(--accent));
 }
 .year-group {
@@ -88,6 +278,7 @@ font-size: 1.6rem;
 color: rgb(var(--black));
 border-bottom: 1px solid rgba(var(--gray), 0.2);
 padding-bottom: 0.35rem;
+scroll-margin-top: 5rem;
 }
 .month-group {
 margin-bottom: 1.5rem;
@@ -113,6 +304,12 @@ gap: 0.75rem 1rem;
 align-items: baseline;
 padding: 0.5rem 0;
 border-bottom: 1px dashed rgba(var(--gray), 0.2);
+}
+.archive-item[hidden],
+.month-group[hidden],
+.year-group[hidden],
+.empty-archive[hidden] {
+display: none;
 }
 .archive-date {
 font-size: 0.9rem;
@@ -150,6 +347,8 @@ gap: 0.25rem;
 justify-self: start;
 margin-top: 0.2rem;
 }
+.year-jump {
+margin-left: 0;
+}
 }
 </style>
-
