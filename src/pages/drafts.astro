@@ -1,0 +1,736 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_TITLE } from '../consts';
+import { getAuthorizedUser } from '../utils/auth';
+import { createSupabaseServerClient } from '../utils/supabase';
+import type { DraftRecord } from '../utils/drafts';
+
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const authResult = await getAuthorizedUser(Astro);
+if (authResult.status !== 'authorized') {
+  return Astro.redirect('/login');
+}
+
+const supabase = createSupabaseServerClient(Astro);
+const { data } = await supabase
+  .from('drafts')
+  .select('*')
+  .eq('user_id', authResult.user.id)
+  .order('updated_at', { ascending: false });
+
+const initialDrafts = (data ?? []) as DraftRecord[];
+const serializedDrafts = JSON.stringify(initialDrafts).replace(/</g, '\\u003c');
+---
+
+<BaseLayout
+  title={`Borradores — ${SITE_TITLE}`}
+  description={`Panel privado de borradores de ${SITE_TITLE}.`}
+  showProgress={false}
+>
+  <meta name="robots" content="noindex, nofollow" slot="head" />
+
+  <main class="drafts-shell">
+    <div class="drafts-topbar">
+      <div>
+        <h1>borradores</h1>
+        <p class="user-line">sesión: <span>{authResult.user.email}</span></p>
+      </div>
+      <div class="topbar-actions">
+        <button id="new-draft-btn" type="button" class="btn-primary">[ + nuevo ]</button>
+        <button id="logout-btn" type="button" class="btn-ghost">[ salir ]</button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Lista de borradores">
+        <div class="filter-bar" role="tablist" aria-label="Filtrar por tipo">
+          <button type="button" class="filter-btn is-active" data-filter="all">todos</button>
+          <button type="button" class="filter-btn" data-filter="blog">blog</button>
+          <button type="button" class="filter-btn" data-filter="rima">rimas</button>
+        </div>
+
+        <div id="draft-list" class="draft-list"></div>
+      </aside>
+
+      <section class="editor-panel" aria-label="Editor de borrador">
+        <form id="draft-form" class="draft-form" novalidate>
+          <div class="meta-row">
+            <label class="field inline-field">
+              <span>tipo</span>
+              <select id="draft-kind" name="kind">
+                <option value="blog">blog</option>
+                <option value="rima">rima</option>
+              </select>
+            </label>
+
+            <label class="field inline-field">
+              <span>estado</span>
+              <select id="draft-status" name="status">
+                <option value="draft">draft</option>
+                <option value="ready">ready</option>
+                <option value="published">published</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="field">
+            <span id="title-label">título</span>
+            <input
+              id="draft-title"
+              name="title"
+              type="text"
+              placeholder="Título de la nota..."
+              autocomplete="off"
+            />
+          </label>
+
+          <div id="blog-only-fields" class="blog-only-fields">
+            <div class="meta-row">
+              <label class="field">
+                <span>slug (opcional)</span>
+                <input
+                  id="draft-slug"
+                  name="slug"
+                  type="text"
+                  placeholder="se-genera-del-titulo"
+                  autocomplete="off"
+                />
+              </label>
+
+              <label class="field">
+                <span>tags (separados por coma)</span>
+                <input
+                  id="draft-tags"
+                  name="tags"
+                  type="text"
+                  placeholder="ia, notas, ideas"
+                  autocomplete="off"
+                />
+              </label>
+            </div>
+
+            <label class="field">
+              <span>descripción</span>
+              <input
+                id="draft-description"
+                name="description"
+                type="text"
+                placeholder="Resumen breve para el listado y SEO..."
+                autocomplete="off"
+              />
+            </label>
+          </div>
+
+          <label class="field content-field">
+            <span>contenido (markdown)</span>
+            <textarea
+              id="draft-content"
+              name="content"
+              rows="14"
+              placeholder="Escribe sin filtro..."
+            ></textarea>
+          </label>
+
+          <div class="editor-footer">
+            <div class="editor-actions">
+              <button id="save-draft-btn" type="submit" class="btn-primary">
+                [ guardar · ctrl+s ]
+              </button>
+              <button id="copy-md-btn" type="button" class="btn-ghost">
+                [ copiar .md ]
+              </button>
+              <button id="delete-draft-btn" type="button" class="btn-danger" hidden>
+                [ eliminar ]
+              </button>
+            </div>
+            <p id="editor-status" class="editor-status" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script id="initial-drafts" type="application/json" set:html={serializedDrafts}></script>
+</BaseLayout>
+
+<style>
+  .drafts-shell {
+    width: 1120px;
+    max-width: calc(100% - 2rem);
+    margin: 0 auto;
+    padding: 2rem 0 4rem;
+  }
+
+  .drafts-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .drafts-topbar h1 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  .user-line {
+    margin: 0.35rem 0 0;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+
+  .user-line span {
+    color: var(--text-primary);
+  }
+
+  .topbar-actions {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .sidebar {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 0.9rem;
+  }
+
+  .filter-bar {
+    display: flex;
+    gap: 0.4rem;
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .filter-btn {
+    flex: 1;
+    padding: 0.35rem 0.5rem;
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+    border-radius: 5px;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .filter-btn:hover,
+  .filter-btn.is-active {
+    color: var(--accent-terminal);
+    border-color: var(--accent-terminal);
+  }
+
+  .draft-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-height: 68vh;
+    overflow-y: auto;
+  }
+
+  .drafts-shell :global(.draft-empty) {
+    margin: 1rem 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .drafts-shell :global(.draft-item) {
+    width: 100%;
+    text-align: left;
+    padding: 0.7rem 0.75rem;
+    background: var(--bg-terminal);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+
+  .drafts-shell :global(.draft-item:hover),
+  .drafts-shell :global(.draft-item.is-selected) {
+    border-color: var(--accent-terminal);
+  }
+
+  .drafts-shell :global(.draft-item-title) {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .drafts-shell :global(.draft-item-meta) {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+
+  .drafts-shell :global(.draft-badge) {
+    color: var(--accent-terminal);
+  }
+
+  .editor-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 1.25rem;
+  }
+
+  .draft-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .meta-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  .blog-only-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .blog-only-fields[hidden] {
+    display: none;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .field span {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .field input,
+  .field select,
+  .field textarea {
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.92rem;
+    font-family: inherit;
+    color: var(--text-primary);
+    background: var(--bg-terminal);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease;
+  }
+
+  .field textarea {
+    resize: vertical;
+    min-height: 280px;
+    line-height: 1.7;
+  }
+
+  .field input:focus-visible,
+  .field select:focus-visible,
+  .field textarea:focus-visible {
+    border-color: var(--accent-terminal);
+    outline: none;
+  }
+
+  .editor-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed var(--border-subtle);
+  }
+
+  .editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .btn-primary,
+  .btn-ghost,
+  .btn-danger {
+    padding: 0.55rem 0.9rem;
+    font-family: inherit;
+    font-size: 0.85rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: opacity 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .btn-primary {
+    font-weight: 700;
+    color: var(--bg-terminal);
+    background: var(--accent-terminal);
+    border: 1px solid var(--accent-terminal);
+  }
+
+  .btn-ghost {
+    color: var(--text-primary);
+    background: transparent;
+    border: 1px solid var(--border-subtle);
+  }
+
+  .btn-ghost:hover {
+    color: var(--accent-terminal);
+    border-color: var(--accent-terminal);
+  }
+
+  .btn-danger {
+    color: #f87171;
+    background: transparent;
+    border: 1px solid rgba(248, 113, 113, 0.35);
+  }
+
+  .btn-danger:hover {
+    border-color: #f87171;
+  }
+
+  .btn-danger[hidden] {
+    display: none;
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .editor-status {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--accent-alert);
+  }
+
+  @media (max-width: 860px) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+    .meta-row {
+      grid-template-columns: 1fr;
+    }
+    .draft-list {
+      max-height: 240px;
+    }
+  }
+</style>
+
+<script>
+  interface Draft {
+    id: string;
+    kind: 'blog' | 'rima';
+    title: string;
+    slug: string;
+    description: string;
+    tags: string[];
+    content: string;
+    status: 'draft' | 'ready' | 'published';
+    updated_at: string;
+  }
+
+  (() => {
+    const rawData = document.getElementById('initial-drafts')?.textContent ?? '[]';
+    let drafts: Draft[] = [];
+    try {
+      drafts = JSON.parse(rawData);
+    } catch {
+      drafts = [];
+    }
+
+    let currentId: string | null = null;
+    let activeFilter: 'all' | 'blog' | 'rima' = 'all';
+    let isDirty = false;
+    let isSaving = false;
+
+    const listEl = document.getElementById('draft-list');
+    const form = document.getElementById('draft-form') as HTMLFormElement | null;
+    const kindInput = document.getElementById('draft-kind') as HTMLSelectElement | null;
+    const statusInput = document.getElementById('draft-status') as HTMLSelectElement | null;
+    const titleInput = document.getElementById('draft-title') as HTMLInputElement | null;
+    const titleLabel = document.getElementById('title-label');
+    const slugInput = document.getElementById('draft-slug') as HTMLInputElement | null;
+    const tagsInput = document.getElementById('draft-tags') as HTMLInputElement | null;
+    const descInput = document.getElementById('draft-description') as HTMLInputElement | null;
+    const contentInput = document.getElementById('draft-content') as HTMLTextAreaElement | null;
+    const blogFields = document.getElementById('blog-only-fields');
+    const saveBtn = document.getElementById('save-draft-btn') as HTMLButtonElement | null;
+    const copyBtn = document.getElementById('copy-md-btn') as HTMLButtonElement | null;
+    const deleteBtn = document.getElementById('delete-draft-btn') as HTMLButtonElement | null;
+    const newBtn = document.getElementById('new-draft-btn') as HTMLButtonElement | null;
+    const logoutBtn = document.getElementById('logout-btn') as HTMLButtonElement | null;
+    const statusMsg = document.getElementById('editor-status');
+
+    const setStatus = (msg: string) => {
+      if (statusMsg) statusMsg.textContent = msg;
+    };
+
+    const formatShortDate = (iso: string) => {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleDateString('es-PR', { month: 'short', day: 'numeric' });
+    };
+
+    const syncKindUI = () => {
+      const isRima = kindInput?.value === 'rima';
+      if (blogFields) blogFields.hidden = isRima;
+      if (titleLabel) {
+        titleLabel.textContent = isRima ? 'título interno (opcional)' : 'título';
+      }
+      if (titleInput) {
+        titleInput.placeholder = isRima ? 'Referencia rápida para ubicarla...' : 'Título de la nota...';
+      }
+    };
+
+    const renderList = () => {
+      if (!listEl) return;
+      listEl.innerHTML = '';
+
+      const filtered = drafts.filter((d) => activeFilter === 'all' || d.kind === activeFilter);
+      if (filtered.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'draft-empty';
+        empty.textContent = 'Sin borradores aquí. Crea uno nuevo.';
+        listEl.appendChild(empty);
+        return;
+      }
+
+      for (const draft of filtered) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `draft-item${draft.id === currentId ? ' is-selected' : ''}`;
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'draft-item-title';
+        const fallback = draft.content.split('\n').find((l) => l.trim())?.trim() || '(sin título)';
+        titleSpan.textContent = draft.title || fallback;
+
+        const meta = document.createElement('span');
+        meta.className = 'draft-item-meta';
+
+        const left = document.createElement('span');
+        left.className = 'draft-badge';
+        left.textContent = `[${draft.kind}] · ${draft.status}`;
+
+        const right = document.createElement('span');
+        right.textContent = formatShortDate(draft.updated_at);
+
+        meta.append(left, right);
+        btn.append(titleSpan, meta);
+
+        btn.addEventListener('click', () => {
+          if (isDirty && !window.confirm('Tienes cambios sin guardar. ¿Descartarlos?')) return;
+          loadDraftIntoEditor(draft);
+        });
+
+        listEl.appendChild(btn);
+      }
+    };
+
+    const loadDraftIntoEditor = (draft: Draft | null) => {
+      currentId = draft?.id ?? null;
+      if (kindInput) kindInput.value = draft?.kind ?? (activeFilter === 'rima' ? 'rima' : 'blog');
+      if (statusInput) statusInput.value = draft?.status ?? 'draft';
+      if (titleInput) titleInput.value = draft?.title ?? '';
+      if (slugInput) slugInput.value = draft?.slug ?? '';
+      if (tagsInput) tagsInput.value = (draft?.tags ?? []).join(', ');
+      if (descInput) descInput.value = draft?.description ?? '';
+      if (contentInput) contentInput.value = draft?.content ?? '';
+      if (deleteBtn) deleteBtn.hidden = !currentId;
+
+      isDirty = false;
+      syncKindUI();
+      renderList();
+      setStatus(currentId ? 'Borrador cargado.' : 'Nuevo borrador.');
+    };
+
+    const readFormPayload = () => ({
+      kind: (kindInput?.value === 'rima' ? 'rima' : 'blog') as 'blog' | 'rima',
+      status: (statusInput?.value || 'draft') as 'draft' | 'ready' | 'published',
+      title: titleInput?.value ?? '',
+      slug: slugInput?.value ?? '',
+      description: descInput?.value ?? '',
+      tags: tagsInput?.value ?? '',
+      content: contentInput?.value ?? '',
+    });
+
+    const saveCurrentDraft = async () => {
+      if (isSaving) return;
+      const payload = readFormPayload();
+      if (!payload.title.trim() && !payload.content.trim()) {
+        setStatus('Escribe un título o algo de contenido antes de guardar.');
+        return;
+      }
+
+      isSaving = true;
+      if (saveBtn) saveBtn.disabled = true;
+      setStatus('Guardando...');
+
+      try {
+        const endpoint = currentId ? `/api/drafts/${currentId}` : '/api/drafts';
+        const method = currentId ? 'PATCH' : 'POST';
+
+        const res = await fetch(endpoint, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.draft) {
+          setStatus(data.error || 'No se pudo guardar.');
+          return;
+        }
+
+        const saved: Draft = data.draft;
+        drafts = [saved, ...drafts.filter((d) => d.id !== saved.id)];
+        loadDraftIntoEditor(saved);
+        setStatus('Guardado ✓');
+      } catch {
+        setStatus('Error de red al guardar.');
+      } finally {
+        isSaving = false;
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    };
+
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void saveCurrentDraft();
+    });
+
+    [kindInput, statusInput, titleInput, slugInput, tagsInput, descInput, contentInput].forEach(
+      (el) => {
+        el?.addEventListener('input', () => {
+          isDirty = true;
+          setStatus('Cambios sin guardar...');
+        });
+      },
+    );
+
+    kindInput?.addEventListener('change', syncKindUI);
+
+    document.querySelectorAll<HTMLButtonElement>('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.filter as 'all' | 'blog' | 'rima';
+        activeFilter = next || 'all';
+        document
+          .querySelectorAll('.filter-btn')
+          .forEach((b) => b.classList.toggle('is-active', b === btn));
+        renderList();
+      });
+    });
+
+    newBtn?.addEventListener('click', () => {
+      if (isDirty && !window.confirm('Tienes cambios sin guardar. ¿Crear nuevo borrador?')) return;
+      loadDraftIntoEditor(null);
+      titleInput?.focus();
+    });
+
+    copyBtn?.addEventListener('click', async () => {
+      const payload = readFormPayload();
+      const today = new Date().toISOString().slice(0, 10);
+      let markdown = '';
+
+      if (payload.kind === 'rima') {
+        markdown = `[${today}]\n${payload.content.trim()}`;
+      } else {
+        const tags = payload.tags
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean);
+        const safeTitle = payload.title.trim().replace(/"/g, '\\"');
+        const safeDesc = payload.description.trim().replace(/"/g, '\\"');
+        const tagsLine = tags.length ? `tags: [${tags.map((t) => `"${t}"`).join(', ')}]\n` : '';
+        markdown = `---\ntitle: "${safeTitle}"\ndescription: "${safeDesc}"\npubDate: "${today}"\n${tagsLine}---\n\n${payload.content.trim()}\n`;
+      }
+
+      try {
+        await navigator.clipboard.writeText(markdown);
+        setStatus('Markdown copiado al portapapeles ✓');
+      } catch {
+        setStatus('No se pudo acceder al portapapeles.');
+      }
+    });
+
+    deleteBtn?.addEventListener('click', async () => {
+      if (!currentId) return;
+      if (!window.confirm('¿Eliminar este borrador permanentemente?')) return;
+
+      deleteBtn.disabled = true;
+      setStatus('Eliminando...');
+      try {
+        const res = await fetch(`/api/drafts/${currentId}`, { method: 'DELETE' });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setStatus(data.error || 'No se pudo eliminar.');
+          return;
+        }
+        drafts = drafts.filter((d) => d.id !== currentId);
+        loadDraftIntoEditor(drafts[0] ?? null);
+        setStatus('Borrador eliminado.');
+      } catch {
+        setStatus('Error de red al eliminar.');
+      } finally {
+        deleteBtn.disabled = false;
+      }
+    });
+
+    logoutBtn?.addEventListener('click', async () => {
+      logoutBtn.disabled = true;
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+      } catch {
+        logoutBtn.disabled = false;
+        setStatus('Error al cerrar sesión.');
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void saveCurrentDraft();
+      }
+    });
+
+    if (drafts.length > 0) {
+      loadDraftIntoEditor(drafts[0]);
+    } else {
+      loadDraftIntoEditor(null);
+    }
+  })();
+</script>
