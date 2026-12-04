@@ -1,5 +1,9 @@
 import type { User } from '@supabase/supabase-js';
-import { createSupabaseServerClient, type SupabaseRequestContext } from './supabase';
+import {
+  createSupabaseServerClient,
+  getServerEnv,
+  type SupabaseRequestContext,
+} from './supabase';
 
 export type SupabaseServerClient = ReturnType<typeof createSupabaseServerClient>;
 
@@ -14,7 +18,7 @@ export function normalizeEmail(email: string | null | undefined): string {
 }
 
 export function getAllowedUserEmail(): string {
-  return normalizeEmail(import.meta.env.ALLOWED_USER_EMAIL);
+  return normalizeEmail(getServerEnv('ALLOWED_USER_EMAIL'));
 }
 
 export function isAllowedEmail(email: string | null | undefined): boolean {
@@ -24,18 +28,35 @@ export function isAllowedEmail(email: string | null | undefined): boolean {
 }
 
 export function isValidOrigin(request: Request): boolean {
-  const configuredOrigin = (import.meta.env.APP_ORIGIN ?? '').trim();
   const requestOrigin = request.headers.get('Origin');
-
-  if (!configuredOrigin || !requestOrigin) {
+  if (!requestOrigin) {
     return false;
   }
 
+  let parsedRequestOrigin: string;
   try {
-    return new URL(requestOrigin).origin === new URL(configuredOrigin).origin;
+    parsedRequestOrigin = new URL(requestOrigin).origin;
   } catch {
     return false;
   }
+
+  const allowedOrigins = new Set<string>();
+  const configuredOrigin = getServerEnv('APP_ORIGIN');
+  if (configuredOrigin) {
+    try {
+      allowedOrigins.add(new URL(configuredOrigin).origin);
+    } catch {
+      // Ignorar APP_ORIGIN malformado
+    }
+  }
+
+  try {
+    allowedOrigins.add(new URL(request.url).origin);
+  } catch {
+    // Ignorar URL inválida
+  }
+
+  return allowedOrigins.has(parsedRequestOrigin);
 }
 
 export async function getAuthorizedUser(
