@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { isAllowedEmail, isValidOrigin, jsonNoStore, normalizeEmail } from '../../../utils/auth';
-import { createSupabaseServerClient, getServerEnv } from '../../../utils/supabase';
+import { createSupabaseServerClient } from '../../../utils/supabase';
 
 export const prerender = false;
 
@@ -31,23 +31,8 @@ export const POST: APIRoute = async (context) => {
   let supabase;
   try {
     supabase = createSupabaseServerClient(context);
-  } catch (err) {
-    const urlVal = getServerEnv('SUPABASE_URL');
-    const keyVal = getServerEnv('SUPABASE_PUBLISHABLE_KEY');
-    const urlState = !urlVal
-      ? 'vacia'
-      : !urlVal.startsWith('https://')
-        ? 'sin_https'
-        : /\s|[\[\]()"']/.test(urlVal)
-          ? 'caracter_raro'
-          : 'ok';
-    const keyState = !keyVal ? 'vacia' : `ok_${keyVal.length}`;
-    const reason = err instanceof Error ? err.message : 'unknown';
-    console.error('[api/auth/login] init error:', { urlState, keyState, reason });
-    return jsonNoStore(
-      { error: `Auth init error [url:${urlState} | key:${keyState} | ${reason}]` },
-      503,
-    );
+  } catch {
+    return jsonNoStore({ error: 'Servicio de autenticación no disponible.' }, 503);
   }
 
   try {
