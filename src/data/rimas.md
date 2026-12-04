@@ -88,3 +88,23 @@ Ni tristeza, asi no es como la etiqueto.
 Es pereza, una auto-falta de respeto.
 Son kilos y no blancos y tampoco en polvo.
 Es que cansa tener que vivir entre tanto morbo.
+
+---
+
+[2026-12-04]
+La gente no tiene patron
+no entiendo como son
+Por eso me quedo como el guason
+y sigo escribiendo mi cancion
+y ni eso, es el sonido de mi emocion
+que resuena y envenena a toda una generacion.
+
+No me importa que digas que soy un cabron;
+Solo me preocupo por mi calzon
+Mientras mando al demonio al que se cree mason
+porque no es que sea ateo, es que no creo en religion
+
+Porque la utilizan como metodo de controlacion
+como si fueran parte de una nacion.
+Viven en su casa, mentira en su mansion
+Y el dinero es su unico Dios y pasion.
